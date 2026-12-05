@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Paras, Rich, seededShuffle } from '../text.jsx';
 import { TIER_LABEL, TIER_LIGHT } from '../story/characters.js';
 
@@ -18,7 +19,7 @@ export default function Battle({ step, seed, onDone }) {
   const cards = useMemo(() => seededShuffle(step.cards, seed), [step, seed]);
   const best = step.cards.find((c) => c.tier === 1);
   const [picked, setPicked] = useState(null);
-  const [zoom, setZoom] = useState(null);
+  const [view, setView] = useState(null);
   const towerRef = useRef(null);
   useEffect(() => {
     const t = setTimeout(() => towerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 450);
@@ -28,7 +29,7 @@ export default function Battle({ step, seed, onDone }) {
   const choose = (card) => {
     if (picked) return;
     setPicked(card);
-    setZoom(null);
+    setView(null);
   };
 
   return (
@@ -77,27 +78,52 @@ export default function Battle({ step, seed, onDone }) {
       {!picked && (
         <>
           <div className="hand-spacer" />
+          {createPortal(
+          <div className="battle-layer" style={{ display: 'contents' }}>
+          {view && <div className="spot-backdrop" onClick={() => setView(null)} />}
+          {view && (
+            <div className="spotlight" role="dialog" aria-label={`Sword card ${view.ref}`} key={view.ref}>
+              <div className="sc-top">
+                <SwordGlyph />
+                <span className="sc-ref">{view.ref}</span>
+                <span className="nkjv">NKJV</span>
+              </div>
+              <div className="spot-text">{view.text}</div>
+              <div className="spot-actions">
+                <button className="btn primary big" onClick={() => choose(view)}>⚔ Strike with this sword</button>
+                <button className="btn ghost" onClick={() => setView(null)}>Back to hand</button>
+              </div>
+              <div className="spot-hint">Or tap another card below to compare.</div>
+            </div>
+          )}
           <div className="hand" role="list" aria-label="Your sword cards">
-            {cards.map((card, i) => (
-              <button
-                key={card.ref}
-                role="listitem"
-                className={`sword-card ${zoom === card.ref ? 'zoom' : ''}`}
-                style={{ '--i': i, '--n': cards.length }}
-                onClick={() => (zoom === card.ref ? choose(card) : setZoom(card.ref))}
-                onMouseEnter={() => setZoom(card.ref)}
-                onMouseLeave={() => setZoom((z) => (z === card.ref ? null : z))}
-                aria-label={`Sword card ${card.ref}`}
-              >
-                <div className="sc-top">
-                  <SwordGlyph />
-                  <span className="sc-ref">{card.ref}</span>
-                </div>
-                <div className="sc-text">{card.text}</div>
-                <div className="sc-play">{zoom === card.ref ? '⚔ Strike with this sword' : 'Raise this sword'}</div>
-              </button>
-            ))}
+            <div className="hand-hint">
+              <span className="tap-icon" aria-hidden="true">👆</span> TAP a sword card to view it full
+            </div>
+            <div className="hand-cards">
+              {cards.map((card, i) => (
+                <button
+                  key={card.ref}
+                  role="listitem"
+                  className={`sword-card ${view?.ref === card.ref ? 'viewing' : ''}`}
+                  style={{ '--i': i, '--n': cards.length }}
+                  onClick={() => setView(view?.ref === card.ref ? null : card)}
+                  aria-label={`View sword card ${card.ref}`}
+                  aria-pressed={view?.ref === card.ref}
+                >
+                  <div className="sc-top">
+                    <SwordGlyph />
+                    <span className="sc-ref">{card.ref}</span>
+                  </div>
+                  <div className="sc-text">{card.text}</div>
+                  <div className="sc-play">{view?.ref === card.ref ? 'Viewing ▲' : 'Tap to view'}</div>
+                </button>
+              ))}
+            </div>
           </div>
+          </div>,
+          document.body
+          )}
         </>
       )}
     </div>
